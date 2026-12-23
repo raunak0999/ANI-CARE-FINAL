@@ -1,12 +1,18 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Heart, Upload, X, Loader2 } from "lucide-react";
+import {
+  AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { toast } from "@/hooks/use-toast";
+import { Trash2, Heart, Upload, X, Loader2 } from "lucide-react";
 import {
   Dialog,
+  DialogTrigger,
   DialogContent,
   DialogHeader,
   DialogTitle,
@@ -21,6 +27,8 @@ interface Reel {
   caption: string;
   uploaderName: string;
   uploadedAt: string;
+  canDelete: boolean;
+  missingOwner?: boolean;
 }
 
 export default function PetReels() {
@@ -42,6 +50,22 @@ export default function PetReels() {
       return res.json();
     },
     refetchInterval: 30000,
+  });
+
+  const deletion = useMutation({
+    mutationFn: async (id: number) => {
+      const response = await fetch(`${API_BASE}/api/reels/${id}`, { method: "DELETE" });
+      if (!response.ok) throw new Error("Delete failed");
+    },
+    onSuccess: async (_, id) => {
+      await queryClient.cancelQueries({ queryKey: ["reels"] });
+      queryClient.setQueryData<Reel[]>(["reels"], current => current?.filter(reel => reel.id !== id));
+      toast({ title: "Reel deleted" });
+    },
+    onError: () => {
+      toast({ title: "Couldn’t delete your reel", description: "Refresh the feed and try again.", variant: "destructive" });
+      queryClient.invalidateQueries({ queryKey: ["reels"] });
+    },
   });
 
   // IntersectionObserver for autoplay
@@ -140,7 +164,7 @@ export default function PetReels() {
     <section id="pet-reels" className="py-20 bg-gradient-to-b from-gray-50 to-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-10">
-          <h2 className="text-4xl font-bold text-gray-900 mb-4">Pet Reels 🐾</h2>
+          <h2 className="text-4xl font-bold text-gray-900 mb-4">Pet Reels</h2>
           <p className="text-xl text-gray-600">
             Watch &amp; share adorable pet moments
           </p>
@@ -182,6 +206,55 @@ export default function PetReels() {
                     playsInline
                     className="w-full aspect-[9/16] max-h-[520px] object-cover"
                   />
+                  {reel.canDelete && (
+                    <div className="absolute right-3 top-3">
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button variant="secondary" size="sm" className="h-10 rounded-full bg-white px-4 text-red-700 shadow-md hover:bg-red-50">
+                            <Trash2 className="mr-2 h-4 w-4" /> Delete reel
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Delete this reel?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              This will permanently remove your video from the feed for everyone. You can’t undo this.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          {deletion.isError && deletion.variables === reel.id && (
+                            <p role="alert" className="text-sm text-red-600">Couldn’t delete this reel. Please try again.</p>
+                          )}
+                          <AlertDialogFooter>
+                            <AlertDialogCancel disabled={deletion.isPending}>Cancel</AlertDialogCancel>
+                            <Button variant="destructive" disabled={deletion.isPending} onClick={() => deletion.mutate(reel.id)}>
+                              {deletion.isPending ? "Deleting…" : "Delete reel"}
+                            </Button>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </div>
+                  )}
+                  {reel.missingOwner && (
+                    <div className="absolute right-3 top-3">
+                      <Dialog>
+                        <DialogTrigger asChild>
+                          <Button variant="secondary" size="sm" className="h-10 rounded-full bg-white px-4 text-gray-800 shadow-md">
+                            <Trash2 className="mr-2 h-4 w-4" /> Why can’t I delete?
+                          </Button>
+                        </DialogTrigger>
+                        <DialogContent className="sm:max-w-md">
+                          <DialogHeader>
+                            <DialogTitle>Uploader unverified</DialogTitle>
+                            <DialogDescription>
+                              This reel was uploaded before AniCare started recording ownership.
+                              Ask the site administrator to remove reel #{reel.id}.
+                              Sign in before your next upload to manage it from your dashboard.
+                            </DialogDescription>
+                          </DialogHeader>
+                        </DialogContent>
+                      </Dialog>
+                    </div>
+                  )}
                 </div>
                 <CardContent className="p-4">
                   <div className="flex items-start justify-between gap-3">
@@ -232,7 +305,7 @@ export default function PetReels() {
           <DialogHeader>
             <DialogTitle>Share Your Pet Reel 🎬</DialogTitle>
             <DialogDescription>
-              Upload a video of your adorable pet moment (max 50MB)
+              Public video · Up to 50 MB. Signed-in uploads appear in My reels. Guest uploads are managed from this browser.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">

@@ -5,6 +5,7 @@ import { z } from "zod";
 // ----------------- TABLE DEFINITIONS ------------------
 
 export const petProfiles = pgTable("pet_profiles", {
+  ownerHash: text("owner_hash"),
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   age: text("age").notNull(), // "Puppy (0-1 years)", etc.
@@ -59,11 +60,12 @@ export const chatMessages = pgTable("chat_messages", {
 
 // ✅ Updated to require non-empty strings for name, age, breed
 export const insertPetProfileSchema = createInsertSchema(petProfiles, {
-  name: z.string().min(1, "Name is required"),
-  age: z.string().min(1, "Age is required"),
-  breed: z.string().min(1, "Breed is required"),
-  size: z.string().optional(),
+  name: z.string().trim().max(120).min(1, "Name is required"),
+  age: z.string().trim().max(120).min(1, "Age is required"),
+  breed: z.string().trim().max(120).min(1, "Breed is required"),
+  size: z.string().trim().max(120).optional(),
 }).omit({
+  ownerHash: true,
   id: true,
   createdAt: true,
 });
@@ -102,3 +104,43 @@ export type InsertTrainingProgram = z.infer<typeof insertTrainingProgramSchema>;
 
 export type ChatMessage = typeof chatMessages.$inferSelect;
 export type InsertChatMessage = z.infer<typeof insertChatMessageSchema>;
+
+export const reels = pgTable("reels", {
+  ownerHash: text("owner_hash"),
+  id: serial("id").primaryKey(),
+  filename: text("filename").notNull(),
+  caption: text("caption").notNull(),
+  uploaderName: text("uploader_name").notNull(),
+  uploadedAt: timestamp("uploaded_at").defaultNow().notNull(),
+});
+
+const advice = insertCareRecommendationSchema.pick({ title: true, description: true, tips: true });
+export const recommendationGroup = z.object({ nutrition: advice, grooming: advice, health: advice });
+export type CareRecommendationGroup = z.infer<typeof recommendationGroup>;
+
+export const accounts = pgTable("accounts", {
+  ownerKey: text("owner_key").primaryKey(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash"),
+  googleSubject: text("google_subject").unique(),
+  activePetId: integer("active_pet_id").references(() => petProfiles.id, { onDelete: "set null" }),
+});
+
+export const sessions = pgTable("sessions", {
+  digest: text("digest").primaryKey(),
+  ownerKey: text("owner_key").notNull().references(() => accounts.ownerKey, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
+
+export interface SessionInfo {
+  email: string | null;
+  googleClientId: string | null;
+  hasGuestData: boolean;
+}
+
+export type DashboardPet = Pick<PetProfile, "id" | "name" | "age" | "breed" | "size">;
+export interface DashboardData {
+  pets: DashboardPet[];
+  activePetId: number | null;
+  reels: Pick<typeof reels.$inferSelect, "id" | "filename" | "caption" | "uploaderName">[];
+}

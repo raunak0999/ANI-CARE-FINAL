@@ -30,8 +30,8 @@ export default defineConfig(async () => {
     },
     server: {
       fs: {
-        strict: false,
-        allow: [__dirname],
+        strict: true,
+        allow: ["client", "shared", "attached_assets", "node_modules"].map(dir => path.resolve(__dirname, dir)),
       },
     },
   };

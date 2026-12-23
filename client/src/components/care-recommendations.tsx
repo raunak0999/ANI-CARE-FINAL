@@ -1,20 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
+import { usePetProfile } from "@/hooks/use-pet-profile";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Utensils, Scissors, Heart } from "lucide-react";
 import type { CareRecommendationGroup } from "@shared/schema";
 
 export default function CareRecommendations() {
-  const { data, isLoading } = useQuery({
-    queryKey: ["/api/pet-profiles"],
-    queryFn: async () => {
-      const res = await fetch("/api/pet-profiles");
-      if (!res.ok) throw new Error("Failed to fetch profile");
-      return res.json();
-    },
-    staleTime: 0,
-    refetchOnMount: true,
-  });
+  const { data, isLoading } = usePetProfile();
 
   const profile = data?.profile;
   const recommendations: CareRecommendationGroup | undefined = data?.recommendations;

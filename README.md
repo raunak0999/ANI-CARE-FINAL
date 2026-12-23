@@ -78,46 +78,43 @@ Highlights partner brands and trusted companies in the pet care industry.
 | **Backend** | Node.js, Express |
 | **AI** | OpenAI GPT-4 (chat + recommendations) |
 | **File Uploads** | Multer (multipart, disk storage) |
-| **Database** | In-memory (extendable to PostgreSQL/Firebase) |
+| **Database** | PostgreSQL via PGlite or Neon |
 | **Deployment** | Render.com |
 
 ---
 
 ## 🚀 Getting Started
 
-### Prerequisites
-- Node.js 18+
-- npm or yarn
-- An OpenAI API key
+### Local development
 
-### Installation
+Use Node.js 24 and npm. Run these commands from the repository root.
 
 ```bash
-# 1. Clone the repository
-git clone https://github.com/YOUR_USERNAME/ani-caree.git
-cd ani-caree
-
-# 2. Install dependencies
-npm install
-
-# 3. Set up environment variables
-cp .env.example .env
-# Add your OPENAI_API_KEY to .env
-
-# 4. Run the development server
+npm ci
 npm run dev
 ```
 
-The app runs on `http://localhost:5000` — the Express server serves both the API and the Vite frontend.
+Open `http://localhost:5000`. Set `PORT` to change the port. Export `OPENAI_API_KEY` on the server for live AI. Without a key or when generation fails, AniCare uses built-in advice.
 
-### Environment Variables
+### Storage and deployment
 
-Create a `.env` file in the root:
+- Local development uses PGlite (embedded PostgreSQL) and applies the checked-in migrations automatically. Run one server per data directory. Products and training programs are seeded only when their tables are empty.
+- Keep the private `.anicare` directory on persistent storage, or set `ANICARE_DATA_DIR` to a private persistent directory outside the client tree. Reel files need this storage even with Neon.
+- For Neon, set `DATABASE_URL` and run `npm run db:push` before starting the server. Back up existing data and review schema changes before applying them. Existing profiles without an owner remain inaccessible to anonymous sessions.
+- Guest access uses a 30-day HTTP-only cookie. Signed-in users can manage pets and public reels across devices. Older reels without an owner cannot be deleted through the app. Use HTTPS in production for secure cookies.
+- Run `npm run build` followed by `npm start` from the project root. Include the migrations folder for embedded deployments.
 
-```env
-OPENAI_API_KEY=your_openai_api_key_here
-PORT=5000
-```
+### Accounts and Google sign-in
+
+Open `/dashboard` to register with an email and a 12–128 character password. Passwords use salted scrypt. Signing out revokes the current 30-day session. Email ownership verification and password recovery are not implemented. Use a test address and a unique password for demos.
+
+On a trusted browser, opt in at sign-in to transfer guest pets and reel ownership to the account. Guest chats are excluded. Adding or editing a pet makes it active for recommendations, training and chat. Deleting a pet removes its care tips. Reels are managed separately.
+
+For Google sign-in, create a **Web application** OAuth client in Google Cloud. Add the exact site origin (scheme, hostname and port, without a path) to **Authorized JavaScript origins**. For local development use `http://localhost:5000`. Set the server environment variable `GOOGLE_CLIENT_ID` to the public client ID and restart. No Google client secret is required. The button stays hidden without a client ID. The server verifies Google ID tokens and keeps Google and password identities separate, even if emails match.
+
+### Verification
+
+Run `npm run check`, `npm test`, and `npm run build`. Tests use a temporary database and local advice regardless of deployment credentials.
 
 ---
 
@@ -151,7 +148,7 @@ ani-caree/
 │       └── openai.ts           # GPT-4 integration
 ├── shared/
 │   └── schema.ts               # Shared TypeScript types + Zod schemas
-└── uploads/                    # Multer file storage (reel videos)
+└── .anicare/uploads/                    # Multer file storage (reel videos)
 ```
 
 ---
@@ -165,16 +162,18 @@ ani-caree/
 | `POST` | `/api/chat` | Send message to AI chatbot |
 | `POST` | `/api/chat-messages` | Save chat history |
 | `GET` | `/api/products` | List products (optional `?category=` filter) |
+| `GET` | `/api/training-programs` | List training programs |
 | `POST` | `/api/reels` | Upload a pet reel (multipart/form-data) |
 | `GET` | `/api/reels` | List all reels (newest first) |
+| `DELETE` | `/api/reels/:id` | Permanently remove your reel and its video file |
 | `GET` | `/uploads/:filename` | Serve uploaded video files |
 
 ---
 
 ## 🗺️ Roadmap
 
-- [ ] User authentication (Firebase Auth / JWT)
-- [ ] Persistent database (PostgreSQL or Firestore)
+- [x] Account sign-up, sign-in, logout and personal dashboard
+- [x] Persistent PostgreSQL database
 - [ ] Cloud video storage (Cloudinary / Firebase Storage)
 - [ ] Reel comments and replies
 - [ ] Vet appointment booking

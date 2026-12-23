@@ -1,6 +1,8 @@
+import { useQuery } from "@tanstack/react-query";
+import type { SessionInfo } from "@shared/schema";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Menu, ShoppingCart, Trash2, Plus, Minus, X } from "lucide-react";
+import { UserRound, PawPrint, Menu, ShoppingCart, Trash2, Plus, Minus, X } from "lucide-react";
 import { useCart } from "@/hooks/use-cart";
 import {
   Sheet,
@@ -11,7 +13,13 @@ import {
 } from "@/components/ui/sheet";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
+const links = [
+  ["home", "Home"], ["profile", "Pet profile"], ["care-tips", "Care tips"],
+  ["products", "Shop"], ["training", "Training"], ["pet-reels", "Reels"], ["chatbot", "AI chat"],
+];
+
 export default function Navigation() {
+  const { data: session } = useQuery<SessionInfo>({ queryKey: ["/api/auth/session"] });
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const { items, getTotalItems, getTotalPrice, updateQuantity, removeItem } =
@@ -21,136 +29,37 @@ export default function Navigation() {
   const scrollToSection = (sectionId: string) => {
     const element = document.getElementById(sectionId);
     if (element) {
-      element.scrollIntoView({ behavior: "smooth" });
+      element.scrollIntoView({ behavior: "auto" });
     }
     setIsMenuOpen(false);
   };
 
   return (
     <>
-      <nav className="bg-white shadow-lg sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <div className="flex items-center">
-              <div className="flex-shrink-0">
-                <h1 className="text-2xl font-bold text-primary">🐾 AniCare</h1>
-              </div>
-              <div className="hidden md:block ml-10">
-                <div className="flex items-baseline space-x-4">
-                  <button
-                    onClick={() => scrollToSection("home")}
-                    className="text-gray-900 hover:text-primary px-3 py-2 text-sm font-medium transition-colors"
-                  >
-                    Home
-                  </button>
-                  <button
-                    onClick={() => scrollToSection("profile")}
-                    className="text-gray-600 hover:text-primary px-3 py-2 text-sm font-medium transition-colors cursor-pointer"
-                  >
-                    Pet Profile
-                  </button>
-                  <button
-                    onClick={() => scrollToSection("care-tips")}
-                    className="text-gray-600 hover:text-primary px-3 py-2 text-sm font-medium transition-colors cursor-pointer"
-                  >
-                    Care Tips
-                  </button>
-                  <button
-                    onClick={() => scrollToSection("products")}
-                    className="text-gray-600 hover:text-primary px-3 py-2 text-sm font-medium transition-colors"
-                  >
-                    Products
-                  </button>
-                  <button
-                    onClick={() => scrollToSection("training")}
-                    className="text-gray-600 hover:text-primary px-3 py-2 text-sm font-medium transition-colors"
-                  >
-                    Training
-                  </button>
-                  <button
-                    onClick={() => scrollToSection("pet-reels")}
-                    className="text-gray-600 hover:text-primary px-3 py-2 text-sm font-medium transition-colors"
-                  >
-                    Reels
-                  </button>
-                  <button
-                    onClick={() => scrollToSection("chatbot")}
-                    className="text-gray-600 hover:text-primary px-3 py-2 text-sm font-medium transition-colors"
-                  >
-                    ChatBot
-                  </button>
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center space-x-4">
-              <Button
-                onClick={() => setIsCartOpen(true)}
-                className="bg-primary text-white hover:bg-orange-600 transition-colors relative"
-              >
-                <ShoppingCart className="w-4 h-4 mr-2" />
-                Cart ({totalItems})
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="md:hidden"
-                onClick={() => setIsMenuOpen(!isMenuOpen)}
-              >
-                <Menu className="h-6 w-6" />
-              </Button>
-            </div>
+      <nav className="site-nav" aria-label="Main">
+        <div className="nav-inner">
+          <a className="brand" href="#home" onClick={() => setIsMenuOpen(false)}>
+            <PawPrint fill="currentColor" size={32} /> AniCare
+          </a>
+          <div className={isMenuOpen ? "nav-links expanded" : "nav-links"} id="nav-links">
+            <a className="lg:hidden" href="/dashboard">{session?.email ? "Dashboard" : "Sign in or create account"}</a>
+            {links.map(([id, label]) => (
+              <a key={id} href={`#${id}`} onClick={() => setIsMenuOpen(false)}>{label}</a>
+            ))}
+          </div>
+          <div className="flex items-center gap-3">
+            <a href="/dashboard" className="account-link" aria-label={session?.email ? "Dashboard" : "Sign in"}>
+              <UserRound size={20} /><span>{session?.email ? "Dashboard" : "Sign in"}</span>
+            </a>
+            <button className="cart-button" onClick={() => { setIsMenuOpen(false); setIsCartOpen(true); }}>
+              <ShoppingCart size={17} /> Cart <span>{totalItems}</span>
+            </button>
+            <button className="lg:hidden p-2" aria-expanded={isMenuOpen} aria-controls="nav-links"
+              aria-label="Toggle navigation" onClick={() => setIsMenuOpen(!isMenuOpen)}>
+              {isMenuOpen ? <X /> : <Menu />}
+            </button>
           </div>
         </div>
-
-        {/* Mobile menu */}
-        {isMenuOpen && (
-          <div className="md:hidden">
-            <div className="px-2 pt-2 pb-3 space-y-1 sm:px-3 bg-white border-t">
-              <button
-                onClick={() => scrollToSection("home")}
-                className="block px-3 py-2 text-base font-medium text-gray-700 hover:text-primary hover:bg-gray-50 w-full text-left"
-              >
-                Home
-              </button>
-              <button
-                onClick={() => scrollToSection("profile")}
-                className="block px-3 py-2 text-base font-medium text-gray-700 hover:text-primary hover:bg-gray-50 w-full text-left cursor-pointer"
-              >
-                Pet Profile
-              </button>
-              <button
-                onClick={() => scrollToSection("care-tips")}
-                className="block px-3 py-2 text-base font-medium text-gray-700 hover:text-primary hover:bg-gray-50 w-full text-left cursor-pointer"
-              >
-                Care Tips
-              </button>
-              <button
-                onClick={() => scrollToSection("products")}
-                className="block px-3 py-2 text-base font-medium text-gray-700 hover:text-primary hover:bg-gray-50 w-full text-left"
-              >
-                Products
-              </button>
-              <button
-                onClick={() => scrollToSection("training")}
-                className="block px-3 py-2 text-base font-medium text-gray-700 hover:text-primary hover:bg-gray-50 w-full text-left"
-              >
-                Training
-              </button>
-              <button
-                onClick={() => scrollToSection("pet-reels")}
-                className="block px-3 py-2 text-base font-medium text-gray-700 hover:text-primary hover:bg-gray-50 w-full text-left"
-              >
-                Reels
-              </button>
-              <button
-                onClick={() => scrollToSection("chatbot")}
-                className="block px-3 py-2 text-base font-medium text-gray-700 hover:text-primary hover:bg-gray-50 w-full text-left"
-              >
-                ChatBot
-              </button>
-            </div>
-          </div>
-        )}
       </nav>
 
       {/* Cart Drawer */}

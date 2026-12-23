@@ -145,7 +145,7 @@ export default function ProductCatalog() {
                 <div className="flex items-center justify-between mb-2">
                   {getProductBadge(product)}
                   <div className="text-yellow-400 text-sm">
-                    {renderStars(product.rating)}
+                    {renderStars(product.rating ?? 0)}
                   </div>
                 </div>
                 <h3 className="font-bold text-lg mb-2">{product.name}</h3>
@@ -170,7 +170,7 @@ export default function ProductCatalog() {
         </div>
 
         <div className="text-center mt-12">
-          <Button className="bg-secondary text-white px-8 py-4 rounded-lg hover:bg-blue-600 transition-colors">
+          <Button className="bg-secondary text-white px-8 py-4 rounded-lg hover:bg-orange-700 transition-colors">
             View All Products
           </Button>
         </div>

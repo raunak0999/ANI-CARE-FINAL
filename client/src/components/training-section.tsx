@@ -2,9 +2,10 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Play, X } from "lucide-react";
+import PetIllustration from "./pet-illustration";
+import { House, PawPrint, Trophy, ArrowRight, Play, X } from "lucide-react";
 import type { TrainingProgram } from "@shared/schema";
-import { queryClient } from "@/lib/queryClient";
+import { usePetProfile } from "@/hooks/use-pet-profile";
 
 // --- Breed → YouTube Video IDs Map ---
 const BREED_VIDEOS: Record<string, { id: string; title: string }[]> = {
@@ -82,16 +83,30 @@ function getBreedVideos(breed?: string) {
   return BREED_VIDEOS["default"];
 }
 
+function TrainingImage({ src, index }: { src: string; index?: number }) {
+  const [failed, setFailed] = useState(false);
+  if (!failed) {
+    return <img src={src} alt="" className="h-full w-full object-contain" onError={() => setFailed(true)} />;
+  }
+  const Icon = index === undefined ? undefined : [House, PawPrint, Trophy][index];
+  return (
+    <span aria-hidden="true" className="grid h-full w-full place-items-center bg-orange-100 text-primary">
+      {Icon ? <Icon className="h-2/5 w-2/5" strokeWidth={1.25} /> : (
+        <span className="block w-3/4"><PetIllustration /></span>
+      )}
+    </span>
+  );
+}
+
 export default function TrainingSection() {
   const [videoModalId, setVideoModalId] = useState<string | null>(null);
 
-  const { data: trainingPrograms, isLoading } = useQuery({
+  const { data: trainingPrograms, isLoading } = useQuery<TrainingProgram[]>({
     queryKey: ["/api/training-programs"],
   });
 
   // Read breed from React Query cache
-  const petProfileData = queryClient.getQueryData<any>(["/api/pet-profiles"]) ??
-    queryClient.getQueryData<any>(["pet-profile"]);
+  const { data: petProfileData } = usePetProfile();
   const breed: string | undefined = petProfileData?.profile?.breed;
 
   const activeVideos = getBreedVideos(breed);
@@ -146,16 +161,8 @@ export default function TrainingSection() {
           </div>
 
           <div className="grid lg:grid-cols-2 gap-12 items-center">
-            <div>
-              <img
-                src="https://images.unsplash.com/photo-1552053831-71594a27632d?w=600&h=400&fit=crop&auto=format"
-                alt="Professional dog trainer working with golden retriever"
-                className="rounded-2xl shadow-lg w-full"
-                onError={(e) => {
-                  (e.target as HTMLImageElement).src =
-                    "https://placehold.co/300x200?text=🐾";
-                }}
-              />
+            <div className="aspect-[3/2] overflow-hidden rounded-2xl shadow-lg">
+              <TrainingImage src="https://images.unsplash.com/photo-1552053831-71594a27632d?w=600&h=400&fit=crop&auto=format" />
             </div>
 
             <div className="space-y-6">
@@ -196,38 +203,23 @@ export default function TrainingSection() {
             <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
               {activeVideos.map((video, index) => (
                 <Card key={video.id} className="bg-white overflow-hidden card-hover">
-                  <div className="relative">
-                    <img
-                      src={thumbnailImages[index % thumbnailImages.length]}
-                      alt={video.title}
-                      className="w-full h-40 object-cover"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src =
-                          "https://placehold.co/300x200?text=🐾";
-                      }}
-                    />
-                    <div className="absolute inset-0 bg-black bg-opacity-30 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity">
-                      <Button
-                        size="icon"
-                        className="bg-white text-primary rounded-full"
-                        onClick={() => setVideoModalId(video.id)}
-                      >
-                        <Play className="w-6 h-6" />
-                      </Button>
-                    </div>
-                  </div>
-                  <CardContent className="p-4">
-                    <h4 className="font-bold mb-2">{video.title}</h4>
-                    <p className="text-gray-600 text-sm">Training video</p>
-                    <Button
-                      variant="link"
-                      className="mt-3 text-primary font-semibold p-0"
-                      onClick={() => setVideoModalId(video.id)}
-                    >
-                      <Play className="w-4 h-4 mr-1" />
-                      Watch Now
-                    </Button>
-                  </CardContent>
+                  <button
+                    type="button"
+                    className="group block h-full w-full text-left focus-visible:outline-offset-[-4px]"
+                    aria-label={`Watch ${video.title}`}
+                    onClick={() => setVideoModalId(video.id)}
+                  >
+                    <span className="relative block aspect-[8/5] overflow-hidden bg-muted">
+                      <TrainingImage src={thumbnailImages[index % thumbnailImages.length]} index={index} />
+                      <span className="absolute bottom-3 right-3 grid h-12 w-12 place-items-center rounded-full bg-primary text-white shadow-md ring-2 ring-white transition-transform motion-safe:group-hover:scale-110">
+                        <Play aria-hidden="true" className="ml-1 h-5 w-5 fill-current" />
+                      </span>
+                    </span>
+                    <span className="flex items-center justify-between gap-3 p-4">
+                      <span className="font-bold">{video.title}</span>
+                      <span className="shrink-0 text-sm font-bold text-primary group-hover:underline">Watch now</span>
+                    </span>
+                  </button>
                 </Card>
               ))}
             </div>
@@ -246,6 +238,7 @@ export default function TrainingSection() {
             onClick={(e) => e.stopPropagation()}
           >
             <button
+              aria-label="Close training video"
               onClick={() => setVideoModalId(null)}
               className="absolute top-3 right-3 z-10 bg-white/20 hover:bg-white/40 text-white rounded-full p-2 transition-colors"
             >

@@ -1,34 +1,18 @@
 import OpenAI from "openai";
 
-// the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
-const openai = new OpenAI({ 
-  apiKey: process.env.OPENAI_API_KEY || process.env.VITE_OPENAI_API_KEY || ""
-});
+import { recommendationGroup, type CareRecommendationGroup } from "@shared/schema";
 
-export interface CareRecommendationResponse {
-  nutrition: {
-    title: string;
-    description: string;
-    tips: string[];
-  };
-  grooming: {
-    title: string;
-    description: string;
-    tips: string[];
-  };
-  health: {
-    title: string;
-    description: string;
-    tips: string[];
-  };
-}
+const openai = process.env.OPENAI_API_KEY
+  ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 15000, maxRetries: 1 })
+  : null;
 
 export async function generateCareRecommendations(
   petName: string, 
   age: string, 
   breed: string, 
   size?: string
-): Promise<CareRecommendationResponse> {
+): Promise<CareRecommendationGroup> {
+  if (!openai) return generateFallbackRecommendations(petName, age, breed, size);
   try {
     const prompt = `As a professional veterinarian and pet care expert, provide comprehensive care recommendations for a pet with the following details:
 
@@ -78,9 +62,9 @@ Format your response as JSON with this exact structure:
     });
 
     const result = JSON.parse(response.choices[0].message.content || "{}");
-    return result as CareRecommendationResponse;
+    return recommendationGroup.parse(result);
   } catch (error) {
-    console.error("OpenAI API error:", error);
+    console.warn("OpenAI request failed, using fallback advice.");
     
     // Fallback recommendations based on pet details
     return generateFallbackRecommendations(petName, age, breed, size);
@@ -92,7 +76,7 @@ function generateFallbackRecommendations(
   age: string, 
   breed: string, 
   size?: string
-): CareRecommendationResponse {
+): CareRecommendationGroup {
   const breedLower = breed.toLowerCase();
   const isLargeBreed = breedLower.includes('retriever') || breedLower.includes('labrador') || breedLower.includes('german') || breedLower.includes('rottweiler');
   const isSmallBreed = breedLower.includes('poodle') || breedLower.includes('chihuahua') || breedLower.includes('yorkie') || breedLower.includes('shih');
@@ -134,6 +118,7 @@ function generateFallbackRecommendations(
 }
 
 export async function generateChatResponse(message: string, petContext?: string): Promise<string> {
+  if (!openai) return generateFallbackChatResponse(message, petContext);
   try {
     const systemPrompt = `You are AniCare AI Assistant, a professional pet care expert. You provide helpful, accurate advice about pet nutrition, training, health, grooming, and behavior. 
 
@@ -159,7 +144,7 @@ Keep responses helpful, friendly, and concise. If the question is about serious 
 
     return response.choices[0].message.content || "I'm sorry, I couldn't process your request. Please try asking again.";
   } catch (error) {
-    console.error("OpenAI API error:", error);
+    console.warn("OpenAI request failed, using fallback advice.");
     
     // Fallback responses based on common pet care questions
     return generateFallbackChatResponse(message, petContext);

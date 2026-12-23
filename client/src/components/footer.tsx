@@ -4,7 +4,7 @@ export default function Footer() {
   const scrollToSection = (sectionId: string) => {
     const element = document.getElementById(sectionId);
     if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
+      element.scrollIntoView({ behavior: 'auto' });
     }
   };
 
@@ -13,7 +13,7 @@ export default function Footer() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid md:grid-cols-4 gap-8">
           <div className="col-span-1">
-            <h3 className="text-2xl font-bold text-primary mb-4">🐾 AniCare</h3>
+            <h3 className="text-2xl font-bold text-primary mb-4">AniCare</h3>
             <p className="text-gray-400 mb-6">
               Intelligent pet care platform providing personalized recommendations for your furry friends.
             </p>

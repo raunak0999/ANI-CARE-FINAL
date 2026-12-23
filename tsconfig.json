@@ -1,11 +1,12 @@
 {
-  "include": ["src/**/*", "../shared/**/*", "../server/**/*"],
+  "include": ["client/src", "shared", "server", "tests"],
   "exclude": ["node_modules", "build", "dist", "**/*.test.ts"],
   "compilerOptions": {
     "incremental": true,
     "tsBuildInfoFile": "./node_modules/typescript/tsbuildinfo",
     "noEmit": true,
     "module": "ESNext",
+    "target": "ES2022",
     "strict": true,
     "lib": ["esnext", "dom", "dom.iterable"],
     "jsx": "preserve",
@@ -16,9 +17,9 @@
     "baseUrl": "./",
     "types": ["node", "vite/client"],
     "paths": {
-      "@/*": ["src/*"],
+      "@/*": ["client/src/*"],
       "@shared/*": ["./shared/*"],
-      "@assets/*": ["../attached_assets/*"]
+      "@assets/*": ["./attached_assets/*"]
     }
   }
 }

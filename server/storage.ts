@@ -1,241 +1,97 @@
-import { 
-  petProfiles, 
-  products, 
-  careRecommendations, 
-  trainingPrograms, 
-  chatMessages,
-  type PetProfile, 
-  type InsertPetProfile,
-  type Product,
-  type InsertProduct,
-  type CareRecommendation,
-  type InsertCareRecommendation,
-  type TrainingProgram,
-  type InsertTrainingProgram,
-  type ChatMessage,
-  type InsertChatMessage
-} from "@shared/schema";
-import { db } from "./db";
-import { eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
+import { accounts, petProfiles, careRecommendations, products, trainingPrograms, reels, chatMessages,
+  recommendationGroup, type InsertPetProfile, type CareRecommendationGroup } from "@shared/schema";
+import { connect } from "./db";
+import { productData, trainingData } from "./seed";
 
-export interface IStorage {
-  // Pet Profiles
-  createPetProfile(profile: InsertPetProfile): Promise<PetProfile>;
-  getPetProfile(id: number): Promise<PetProfile | undefined>;
-  getAllPetProfiles(): Promise<PetProfile[]>;
-  
-  // Products
-  getAllProducts(): Promise<Product[]>;
-  getProductsByCategory(category: string): Promise<Product[]>;
-  getRecommendedProducts(): Promise<Product[]>;
-  
-  // Care Recommendations
-  createCareRecommendation(recommendation: InsertCareRecommendation): Promise<CareRecommendation>;
-  getCareRecommendationsByPetId(petId: number): Promise<CareRecommendation[]>;
-  
-  // Training Programs
-  getAllTrainingPrograms(): Promise<TrainingProgram[]>;
-  getTrainingProgramsByAge(ageGroup: string): Promise<TrainingProgram[]>;
-  
-  // Chat Messages
-  createChatMessage(message: InsertChatMessage): Promise<ChatMessage>;
-  getChatMessagesBySession(sessionId: string): Promise<ChatMessage[]>;
-}
-
-export class DatabaseStorage implements IStorage {
-  constructor() {
-    // Initialize sample data in database
-    this.initializeData();
-  }
-
-  private async initializeData() {
-    await this.initializeProducts();
-    await this.initializeTrainingPrograms();
-  }
-
-  private async initializeProducts() {
-    const productData: InsertProduct[] = [
-      {
-        name: "Premium Golden Retriever Food",
-        description: "High-protein formula for adult dogs",
-        price: 3999,
-        category: "Food & Treats",
-        imageUrl: "https://images.unsplash.com/photo-1589924691995-400dc9ecc119?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&h=300",
-        isRecommended: true,
-        rating: 5.0
-      },
-      {
-        name: "Interactive Rope Toy",
-        description: "Durable toy for medium to large dogs",
-        price: 1599,
-        category: "Toys & Accessories",
-        imageUrl: "https://images.unsplash.com/photo-1605460375648-278bcbd579a6?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&h=300",
-        isBestseller: true,
-        rating: 4.5
-      },
-      {
-        name: "Professional Grooming Kit",
-        description: "Complete set for double-coat breeds",
-        price: 2799,
-        category: "Grooming",
-        imageUrl: "https://images.unsplash.com/photo-1576013551627-0cc20b96c2a7?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&h=300",
-        isRecommended: true,
-        rating: 5.0
-      },
-      {
-        name: "Joint Health Supplements",
-        description: "Natural support for active dogs",
-        price: 2399,
-        category: "Health & Medicine",
-        imageUrl: "https://images.unsplash.com/photo-1614027164847-1b28cfe1df60?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&h=300",
-        isVetApproved: true,
-        rating: 4.5
-      },
-      {
-        name: "Organic Dog Treats",
-        description: "All-natural training rewards",
-        price: 1279,
-        category: "Food & Treats",
-        imageUrl: "https://images.unsplash.com/photo-1601758228041-f3b2795255f1?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&h=300",
-        isRecommended: true,
-        rating: 4.8
-      },
-      {
-        name: "Smart Water Bowl",
-        description: "Automatic refilling with app control",
-        price: 7199,
-        category: "Toys & Accessories",
-        imageUrl: "https://images.unsplash.com/photo-1589924691995-400dc9ecc119?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&h=300",
-        isBestseller: true,
-        rating: 4.7
-      }
-    ];
-
-    try {
-      // Check if products already exist
-      const existingProducts = await db.select().from(products).limit(1);
-      if (existingProducts.length === 0) {
-        await db.insert(products).values(productData);
-      }
-    } catch (error) {
-      console.log("Products already initialized or error occurred:", error);
+export async function openStorage() {
+  const { db, close } = await connect();
+  await db.transaction(async tx => {
+    await tx.execute(sql`lock table products, training_programs in share row exclusive mode`);
+    if (!(await tx.select().from(products).limit(1)).length) {
+      await tx.insert(products).values(productData);
     }
-  }
-
-  private async initializeTrainingPrograms() {
-    const trainingData: InsertTrainingProgram[] = [
-      {
-        title: "Basic Obedience",
-        description: "Perfect for Golden Retrievers aged 1-3 years",
-        ageGroup: "Young (1-3 years)",
-        breedSuitability: ["Golden Retriever", "Labrador", "All Breeds"],
-        tips: ["Sit, Stay, Come commands", "15-minute daily sessions", "Positive reinforcement techniques"],
-        icon: "fas fa-graduation-cap",
-        category: "obedience"
-      },
-      {
-        title: "Exercise Routine",
-        description: "High-energy breed specific activities",
-        ageGroup: "Adult (3-7 years)",
-        breedSuitability: ["Golden Retriever", "Labrador", "High-energy breeds"],
-        tips: ["60+ minutes daily exercise", "Swimming, fetching, hiking", "Mental stimulation games"],
-        icon: "fas fa-running",
-        category: "exercise"
-      },
-      {
-        title: "Behavioral Tips",
-        description: "AI-analyzed breed-specific guidance",
-        ageGroup: "All Ages",
-        breedSuitability: ["All Breeds"],
-        tips: ["Reduce excessive barking", "Prevent destructive chewing", "Socialization strategies"],
-        icon: "fas fa-brain",
-        category: "behavioral"
-      },
-      {
-        title: "Puppy Foundation",
-        description: "Essential training for young puppies",
-        ageGroup: "Puppy (0-1 years)",
-        breedSuitability: ["All Breeds"],
-        tips: ["House training basics", "Crate training", "Basic socialization", "Bite inhibition"],
-        icon: "fas fa-baby",
-        category: "obedience"
-      }
-    ];
-
-    try {
-      // Check if training programs already exist
-      const existingPrograms = await db.select().from(trainingPrograms).limit(1);
-      if (existingPrograms.length === 0) {
-        await db.insert(trainingPrograms).values(trainingData);
-      }
-    } catch (error) {
-      console.log("Training programs already initialized or error occurred:", error);
+    if (!(await tx.select().from(trainingPrograms).limit(1)).length) {
+      await tx.insert(trainingPrograms).values(trainingData);
     }
-  }
+  });
 
-  async createPetProfile(profile: InsertPetProfile): Promise<PetProfile> {
-    const [petProfile] = await db
-      .insert(petProfiles)
-      .values(profile)
-      .returning();
-    return petProfile;
-  }
-
-  async getPetProfile(id: number): Promise<PetProfile | undefined> {
-    const [petProfile] = await db.select().from(petProfiles).where(eq(petProfiles.id, id));
-    return petProfile || undefined;
-  }
-
-  async getAllPetProfiles(): Promise<PetProfile[]> {
-    return await db.select().from(petProfiles);
-  }
-
-  async getAllProducts(): Promise<Product[]> {
-    return await db.select().from(products);
-  }
-
-  async getProductsByCategory(category: string): Promise<Product[]> {
-    return await db.select().from(products).where(eq(products.category, category));
-  }
-
-  async getRecommendedProducts(): Promise<Product[]> {
-    return await db.select().from(products).where(eq(products.isRecommended, true));
-  }
-
-  async createCareRecommendation(recommendation: InsertCareRecommendation): Promise<CareRecommendation> {
-    const [careRecommendation] = await db
-      .insert(careRecommendations)
-      .values(recommendation)
-      .returning();
-    return careRecommendation;
-  }
-
-  async getCareRecommendationsByPetId(petId: number): Promise<CareRecommendation[]> {
-    return await db.select().from(careRecommendations).where(eq(careRecommendations.petProfileId, petId));
-  }
-
-  async getAllTrainingPrograms(): Promise<TrainingProgram[]> {
-    return await db.select().from(trainingPrograms);
-  }
-
-  async getTrainingProgramsByAge(ageGroup: string): Promise<TrainingProgram[]> {
-    const programs = await db.select().from(trainingPrograms);
-    return programs.filter(program => 
-      program.ageGroup === ageGroup || program.ageGroup === "All Ages"
-    );
-  }
-
-  async createChatMessage(message: InsertChatMessage): Promise<ChatMessage> {
-    const [chatMessage] = await db
-      .insert(chatMessages)
-      .values(message)
-      .returning();
-    return chatMessage;
-  }
-
-  async getChatMessagesBySession(sessionId: string): Promise<ChatMessage[]> {
-    return await db.select().from(chatMessages).where(eq(chatMessages.sessionId, sessionId));
-  }
+  const owned = (key: string, id: number) => and(eq(petProfiles.ownerHash, key), eq(petProfiles.id, id));
+  const activeFirst = (key: string) => desc(sql`${petProfiles.id} = (select ${accounts.activePetId} from ${accounts} where ${accounts.ownerKey} = ${key})`);
+  return {
+    db, close,
+    async dashboard(key: string) {
+      const pets = await db.select({ id: petProfiles.id, name: petProfiles.name, age: petProfiles.age,
+        breed: petProfiles.breed, size: petProfiles.size }).from(petProfiles)
+        .where(eq(petProfiles.ownerHash, key)).orderBy(activeFirst(key), desc(petProfiles.id));
+      const uploads = await db.select({ id: reels.id, filename: reels.filename, caption: reels.caption,
+        uploaderName: reels.uploaderName }).from(reels).where(eq(reels.ownerHash, key)).orderBy(desc(reels.id));
+      return { pets, activePetId: pets[0]?.id ?? null, reels: uploads };
+    },
+    async hasPet(key: string, id: number) {
+      return !!(await db.select({ id: petProfiles.id }).from(petProfiles).where(owned(key, id))).length;
+    },
+    async activate(key: string, id: number) {
+      const [row] = await db.update(accounts).set({ activePetId: id }).where(and(eq(accounts.ownerKey, key),
+        sql`exists (select 1 from ${petProfiles} where ${owned(key, id)})`)).returning();
+      return !!row;
+    },
+    async deletePet(key: string, id: number) {
+      return db.transaction(async tx => {
+        const [pet] = await tx.delete(petProfiles).where(owned(key, id)).returning();
+        if (!pet) return false;
+        await tx.delete(careRecommendations).where(eq(careRecommendations.petProfileId, id));
+        return true;
+      });
+    },
+    async saveProfile(ownerHash: string, input: InsertPetProfile, recommendations: CareRecommendationGroup, id?: number) {
+      return db.transaction(async tx => {
+        const [row] = id
+          ? await tx.update(petProfiles).set({ ...input, size: input.size || null }).where(owned(ownerHash, id)).returning()
+          : await tx.insert(petProfiles).values({ ...input, ownerHash }).returning();
+        if (!row) return null;
+        if (id) await tx.delete(careRecommendations).where(eq(careRecommendations.petProfileId, id));
+        await tx.update(accounts).set({ activePetId: row.id }).where(eq(accounts.ownerKey, ownerHash));
+        await tx.insert(careRecommendations).values(
+          Object.entries(recommendations).map(([category, advice]) => ({
+            petProfileId: row.id, category, ...advice,
+          }))
+        );
+        const { ownerHash: _, ...profile } = row;
+        return { profile, recommendations };
+      });
+    },
+    async latestProfile(owner: string) {
+      const [row] = await db.select().from(petProfiles).where(eq(petProfiles.ownerHash, owner))
+        .orderBy(activeFirst(owner), desc(petProfiles.id)).limit(1);
+      if (!row) return null;
+      const { ownerHash, ...profile } = row;
+      const entries = await db.select().from(careRecommendations)
+        .where(eq(careRecommendations.petProfileId, profile.id));
+      const recommendations = recommendationGroup.parse(Object.fromEntries(
+        entries.map(advice => [advice.category, advice])
+      ));
+      return { profile, recommendations };
+    },
+    products: (category?: string) => db.select().from(products)
+      .where(category ? eq(products.category, category) : undefined).orderBy(products.id),
+    programs: () => db.select().from(trainingPrograms).orderBy(trainingPrograms.id),
+    reels: () => db.select().from(reels).orderBy(desc(reels.id)),
+    async addReel(input: typeof reels.$inferInsert) {
+      const [row] = await db.insert(reels).values(input).returning();
+      return row;
+    },
+    async deleteReel(id: number, ownerHash: string, removeFile: (filename: string) => Promise<void>) {
+      return db.transaction(async tx => {
+        const [row] = await tx.delete(reels)
+          .where(and(eq(reels.id, id), eq(reels.ownerHash, ownerHash)))
+          .returning();
+        if (!row) return false;
+        await removeFile(row.filename);
+        return true;
+      });
+    },
+    saveChat: (sessionId: string, message: string, response: string) =>
+      db.insert(chatMessages).values({ sessionId, message, response }),
+  };
 }
-
-export const storage = new DatabaseStorage();

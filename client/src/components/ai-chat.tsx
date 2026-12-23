@@ -1,13 +1,13 @@
 // client/src/components/AiChat.tsx
 import { useState, useRef, useEffect } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Send, Bot, User } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
+import { usePetProfile } from "@/hooks/use-pet-profile";
 import type { ChatMessageType } from "@/lib/types";
 
 const SUGGESTED_QUESTIONS = [
@@ -27,24 +27,15 @@ export default function AiChat() {
     },
   ]);
   const [inputMessage, setInputMessage] = useState("");
-  const [sessionId] = useState(() => `session_${Date.now()}`);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
 
-  const { data: petData } = useQuery({
-    queryKey: ["pet-profile"],
-    queryFn: async () => {
-      const res = await apiRequest("GET", "/api/pet-profiles");
-      if (!res.ok) throw new Error("No pet profile found");
-      return res.json();
-    },
-    retry: false,
-  });
+  const { data: petData } = usePetProfile();
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  };
-  useEffect(scrollToBottom, [messages]);
+  useEffect(() => {
+    const panel = messagesRef.current;
+    if (panel) panel.scrollTop = panel.scrollHeight;
+  }, [messages]);
 
   const sendMessageMutation = useMutation({
     mutationFn: async (message: string) => {
@@ -53,8 +44,6 @@ export default function AiChat() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           message,
-          sessionId,
-          petContext: petData ? JSON.stringify(petData.profile) : undefined,
         }),
       });
       if (!res.ok) throw new Error("Chat request failed");
@@ -159,6 +148,7 @@ export default function AiChat() {
           {/* Messages Area */}
           <div
             className="chat-container p-4 bg-gray-50"
+            ref={messagesRef}
             style={{ height: 420, overflowY: "auto" }}
           >
             {messages.map((msg) => (
@@ -230,7 +220,6 @@ export default function AiChat() {
               </div>
             )}
 
-            <div ref={messagesEndRef} />
           </div>
 
           {/* Suggested Questions */}
