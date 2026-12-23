@@ -78,7 +78,7 @@ Highlights partner brands and trusted companies in the pet care industry.
 | **Backend** | Node.js, Express |
 | **AI** | OpenAI GPT-4 (chat + recommendations) |
 | **File Uploads** | Multer (multipart, disk storage) |
-| **Database** | PostgreSQL via PGlite or Neon |
+| **Database** | PostgreSQL via node-postgres or local PGlite |
 | **Deployment** | Render.com |
 
 ---
@@ -99,8 +99,10 @@ Open `http://localhost:5000`. Set `PORT` to change the port. Export `OPENAI_API_
 ### Storage and deployment
 
 - Local development uses PGlite (embedded PostgreSQL) and applies the checked-in migrations automatically. Run one server per data directory. Products and training programs are seeded only when their tables are empty.
-- Keep the private `.anicare` directory on persistent storage, or set `ANICARE_DATA_DIR` to a private persistent directory outside the client tree. Reel files need this storage even with Neon.
-- For Neon, set `DATABASE_URL` and run `npm run db:push` before starting the server. Back up existing data and review schema changes before applying them. Existing profiles without an owner remain inaccessible to anonymous sessions.
+- Keep the private `.anicare` directory on persistent storage, or set `ANICARE_DATA_DIR` to a private persistent directory outside the client tree. Reel files need this storage even with a hosted database.
+- For hosted PostgreSQL, use the provider’s standard PostgreSQL connection URI in `DATABASE_URL`, including required TLS settings. The app expects the public schema. Keep credentials out of Git and chat.
+- Before deploying the dashboard, back up the database and test on a separate copy. Review `scripts/prepare-postgres.sql` and run `npm run db:prepare` once against the intended database from the repository root, or execute that SQL file in the provider’s SQL editor. It supports empty databases and the original AniCare schema. It adds missing tables and ownership fields without assigning old records to users. It checks required columns but does not reconcile unrelated schema differences.
+- The hosted database upgrade is separate from startup. Use `npm ci && npm run build` and `npm start` on Render after preparation. The free web service filesystem is temporary, so move video files to durable storage before relying on reel retention.
 - Guest access uses a 30-day HTTP-only cookie. Signed-in users can manage pets and public reels across devices. Older reels without an owner cannot be deleted through the app. Use HTTPS in production for secure cookies.
 - Run `npm run build` followed by `npm start` from the project root. Include the migrations folder for embedded deployments.
 

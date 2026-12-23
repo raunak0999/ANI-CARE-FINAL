@@ -1,18 +1,17 @@
-import { Pool, neonConfig } from "@neondatabase/serverless";
-import { drizzle as neon } from "drizzle-orm/neon-serverless";
+import pg from "pg";
+import { drizzle as postgres } from "drizzle-orm/node-postgres";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { PGlite } from "@electric-sql/pglite";
-import ws from "ws";
 import path from "node:path";
 
 export const dataDir = path.resolve(process.env.ANICARE_DATA_DIR || ".anicare");
 
 export async function connect() {
   if (process.env.DATABASE_URL) {
-    neonConfig.webSocketConstructor = ws;
-    const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-    return { db: neon(pool), close: () => pool.end() };
+    const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 5, connectionTimeoutMillis: 15000 });
+    pool.on("error", () => console.error("Idle PostgreSQL connection lost"));
+    return { db: postgres(pool), close: () => pool.end() };
   }
 
   const client = new PGlite(path.join(dataDir, "postgres"));
